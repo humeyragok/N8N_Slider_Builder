@@ -1,0 +1,161 @@
+{
+  "name": "Football Slider - Professional Betting Design",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        5264,
+        720
+      ],
+      "id": "165fb565-07fc-4bbc-b129-4f05086c079c",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://v3.football.api-sports.io/fixtures",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "live",
+              "value": "all"
+            },
+            {
+              "name": "timezone",
+              "value": "Europe/Istanbul"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        5472,
+        720
+      ],
+      "id": "4563e983-0a72-4ea1-84ed-492874f3b2b2",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ADvq0R1EGZ8jixP9",
+          "name": "API-Football Headers"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const matches = items[0].json.response;\nif (!matches || matches.length === 0) return [{json: {message: \"Şu anda canlı maç yok\", matches: []}}];\n\nconst leaguePriority = {39:100,140:95,135:90,78:85,61:80,203:75,204:50,2:110,3:95,848:85,88:70,94:70,71:65,128:65};\n\nconst scoredMatches = matches.map(match => {\n  const baseScore = leaguePriority[match.league.id] || 30;\n  let bonusScore = 0;\n  bonusScore += ((match.goals.home||0) + (match.goals.away||0)) * 5;\n  if (Math.abs((match.goals.home||0) - (match.goals.away||0)) <= 1) bonusScore += 10;\n  const elapsed = match.fixture.status.elapsed || 0;\n  if ((elapsed >= 1 && elapsed <= 20) || (elapsed >= 45 && elapsed <= 60)) bonusScore += 15;\n  return {...match, popularityScore: baseScore + bonusScore};\n});\n\nconst topMatches = scoredMatches.sort((a,b) => b.popularityScore - a.popularityScore).slice(0, 5);\n\nreturn topMatches.map((match, index) => ({\n  json: {\n    index, fixtureId: match.fixture.id, matchTime: match.fixture.date,\n    status: match.fixture.status.long, elapsed: match.fixture.status.elapsed,\n    homeTeam: {id: match.teams.home.id, name: match.teams.home.name, logo: match.teams.home.logo},\n    awayTeam: {id: match.teams.away.id, name: match.teams.away.name, logo: match.teams.away.logo},\n    score: {home: match.goals.home, away: match.goals.away},\n    league: {id: match.league.id, name: match.league.name, country: match.league.country, logo: match.league.logo, flag: match.league.flag},\n    venue: match.fixture.venue.name || 'Stadium'\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5680,
+        720
+      ],
+      "id": "971fb8b0-02c3-4d23-a26a-44d80a8875c2",
+      "name": "Select Top 5 Matches"
+    },
+    {
+      "parameters": {
+        "jsCode": "const allMatches=items;if(!allMatches||allMatches.length===0)return[{json:{html:'<h1>Şu anda canlı maç yok</h1>'}}];const slides=allMatches.map((item,idx)=>{const match=item.json;const homeTeamName=match.homeTeam.name.length>18?match.homeTeam.name.substring(0,18)+'...':match.homeTeam.name;const awayTeamName=match.awayTeam.name.length>18?match.awayTeam.name.substring(0,18)+'...':match.awayTeam.name;let leagueName=match.league.name||'League';if(leagueName.length>40)leagueName=leagueName.substring(0,37)+'...';let venueName=match.venue||'Stadyum';if(venueName.length>45)venueName=venueName.substring(0,42)+'...';const colors=[{primary:'#1e3a8a',secondary:'#2563eb',accent:'#fbbf24'},{primary:'#7c2d12',secondary:'#c2410c',accent:'#fbbf24'},{primary:'#134e4a',secondary:'#0f766e',accent:'#fbbf24'},{primary:'#581c87',secondary:'#7e22ce',accent:'#fbbf24'},{primary:'#831843',secondary:'#be185d',accent:'#fbbf24'},{primary:'#064e3b',secondary:'#047857',accent:'#fbbf24'}];const color=colors[idx%colors.length];return`<div class=\"slide\" data-slide=\"${idx}\"><svg width=\"100%\" height=\"100%\" viewBox=\"0 0 1200 650\" preserveAspectRatio=\"xMidYMid meet\" xmlns=\"http://www.w3.org/2000/svg\"><defs><linearGradient id=\"bg-${idx}\" x1=\"0%\" y1=\"0%\" x2=\"100%\" y2=\"100%\"><stop offset=\"0%\" style=\"stop-color:${color.primary}\"/><stop offset=\"100%\" style=\"stop-color:${color.secondary}\"/></linearGradient><filter id=\"shadow-${idx}\"><feDropShadow dx=\"0\" dy=\"4\" stdDeviation=\"6\" flood-opacity=\"0.3\"/></filter><filter id=\"glow-${idx}\"><feGaussianBlur stdDeviation=\"3\" result=\"coloredBlur\"/><feMerge><feMergeNode in=\"coloredBlur\"/><feMergeNode in=\"SourceGraphic\"/></feMerge></filter></defs><rect width=\"1200\" height=\"650\" fill=\"url(#bg-${idx})\"/><rect width=\"1200\" height=\"650\" fill=\"rgba(0,0,0,0.25)\"/><g opacity=\"0.08\"><rect x=\"40\" y=\"50\" width=\"160\" height=\"50\" rx=\"25\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(-12 120 75)\"/><text x=\"120\" y=\"83\" font-family=\"'Arial Black', sans-serif\" font-size=\"20\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(-12 120 75)\">BIREBIN</text><rect x=\"950\" y=\"70\" width=\"170\" height=\"52\" rx=\"26\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(10 1035 96)\"/><text x=\"1035\" y=\"105\" font-family=\"'Arial Black', sans-serif\" font-size=\"21\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(10 1035 96)\">BIREBIN</text><rect x=\"50\" y=\"150\" width=\"155\" height=\"48\" rx=\"24\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(-15 127 174)\"/><text x=\"127\" y=\"182\" font-family=\"'Arial Black', sans-serif\" font-size=\"19\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(-15 127 174)\">BIREBIN</text><rect x=\"990\" y=\"160\" width=\"165\" height=\"50\" rx=\"25\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(12 1072 185)\"/><text x=\"1072\" y=\"194\" font-family=\"'Arial Black', sans-serif\" font-size=\"20\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(12 1072 185)\">BIREBIN</text><rect x=\"30\" y=\"250\" width=\"150\" height=\"47\" rx=\"23\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(-10 105 273)\"/><text x=\"105\" y=\"281\" font-family=\"'Arial Black', sans-serif\" font-size=\"19\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(-10 105 273)\">BIREBIN</text><rect x=\"1010\" y=\"270\" width=\"160\" height=\"49\" rx=\"24\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(14 1090 294)\"/><text x=\"1090\" y=\"303\" font-family=\"'Arial Black', sans-serif\" font-size=\"19\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(14 1090 294)\">BIREBIN</text><rect x=\"25\" y=\"350\" width=\"145\" height=\"46\" rx=\"23\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(-13 97 373)\"/><text x=\"97\" y=\"380\" font-family=\"'Arial Black', sans-serif\" font-size=\"18\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(-13 97 373)\">BIREBIN</text><rect x=\"1020\" y=\"380\" width=\"155\" height=\"48\" rx=\"24\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(11 1097 404)\"/><text x=\"1097\" y=\"412\" font-family=\"'Arial Black', sans-serif\" font-size=\"19\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(11 1097 404)\">BIREBIN</text><rect x=\"40\" y=\"450\" width=\"165\" height=\"50\" rx=\"25\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(-9 122 475)\"/><text x=\"122\" y=\"484\" font-family=\"'Arial Black', sans-serif\" font-size=\"20\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(-9 122 475)\">BIREBIN</text><rect x=\"1000\" y=\"490\" width=\"170\" height=\"52\" rx=\"26\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(13 1085 516)\"/><text x=\"1085\" y=\"525\" font-family=\"'Arial Black', sans-serif\" font-size=\"21\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(13 1085 516)\">BIREBIN</text><rect x=\"50\" y=\"550\" width=\"160\" height=\"50\" rx=\"25\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(-11 130 575)\"/><text x=\"130\" y=\"583\" font-family=\"'Arial Black', sans-serif\" font-size=\"20\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(-11 130 575)\">BIREBIN</text><rect x=\"980\" y=\"580\" width=\"175\" height=\"53\" rx=\"26\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(9 1067 606)\"/><text x=\"1067\" y=\"616\" font-family=\"'Arial Black', sans-serif\" font-size=\"21\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(9 1067 606)\">BIREBIN</text><rect x=\"280\" y=\"60\" width=\"150\" height=\"47\" rx=\"23\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(-16 355 83)\"/><text x=\"355\" y=\"91\" font-family=\"'Arial Black', sans-serif\" font-size=\"19\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(-16 355 83)\">BIREBIN</text><rect x=\"760\" y=\"80\" width=\"145\" height=\"46\" rx=\"23\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(15 832 103)\"/><text x=\"832\" y=\"111\" font-family=\"'Arial Black', sans-serif\" font-size=\"18\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(15 832 103)\">BIREBIN</text><rect x=\"450\" y=\"50\" width=\"140\" height=\"45\" rx=\"22\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(-18 520 72)\"/><text x=\"520\" y=\"80\" font-family=\"'Arial Black', sans-serif\" font-size=\"18\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(-18 520 72)\">BIREBIN</text><rect x=\"620\" y=\"65\" width=\"135\" height=\"44\" rx=\"22\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(17 687 87)\"/><text x=\"687\" y=\"95\" font-family=\"'Arial Black', sans-serif\" font-size=\"17\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(17 687 87)\">BIREBIN</text><rect x=\"350\" y=\"230\" width=\"155\" height=\"48\" rx=\"24\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(-8 427 254)\"/><text x=\"427\" y=\"262\" font-family=\"'Arial Black', sans-serif\" font-size=\"19\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(-8 427 254)\">BIREBIN</text><rect x=\"680\" y=\"210\" width=\"160\" height=\"50\" rx=\"25\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(9 760 235)\"/><text x=\"760\" y=\"244\" font-family=\"'Arial Black', sans-serif\" font-size=\"20\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(9 760 235)\">BIREBIN</text><rect x=\"320\" y=\"420\" width=\"150\" height=\"47\" rx=\"23\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(-12 395 443)\"/><text x=\"395\" y=\"451\" font-family=\"'Arial Black', sans-serif\" font-size=\"19\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(-12 395 443)\">BIREBIN</text><rect x=\"720\" y=\"440\" width=\"145\" height=\"46\" rx=\"23\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(11 792 463)\"/><text x=\"792\" y=\"471\" font-family=\"'Arial Black', sans-serif\" font-size=\"18\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(11 792 463)\">BIREBIN</text><rect x=\"400\" y=\"560\" width=\"155\" height=\"48\" rx=\"24\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(14 477 584)\"/><text x=\"477\" y=\"592\" font-family=\"'Arial Black', sans-serif\" font-size=\"19\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(14 477 584)\">BIREBIN</text><rect x=\"650\" y=\"570\" width=\"160\" height=\"50\" rx=\"25\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(-10 730 595)\"/><text x=\"730\" y=\"604\" font-family=\"'Arial Black', sans-serif\" font-size=\"20\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(-10 730 595)\">BIREBIN</text><rect x=\"240\" y=\"180\" width=\"140\" height=\"45\" rx=\"22\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(-14 310 202)\"/><text x=\"310\" y=\"210\" font-family=\"'Arial Black', sans-serif\" font-size=\"18\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(-14 310 202)\">BIREBIN</text><rect x=\"820\" y=\"190\" width=\"145\" height=\"46\" rx=\"23\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(16 892 213)\"/><text x=\"892\" y=\"221\" font-family=\"'Arial Black', sans-serif\" font-size=\"18\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(16 892 213)\">BIREBIN</text><rect x=\"220\" y=\"500\" width=\"150\" height=\"47\" rx=\"23\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(-7 295 523)\"/><text x=\"295\" y=\"531\" font-family=\"'Arial Black', sans-serif\" font-size=\"19\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(-7 295 523)\">BIREBIN</text><rect x=\"840\" y=\"520\" width=\"155\" height=\"48\" rx=\"24\" fill=\"rgba(255,255,255,0.4)\" transform=\"rotate(8 917 544)\"/><text x=\"917\" y=\"552\" font-family=\"'Arial Black', sans-serif\" font-size=\"19\" fill=\"rgba(255,255,255,0.9)\" text-anchor=\"middle\" font-weight=\"900\" transform=\"rotate(8 917 544)\">BIREBIN</text></g><g transform=\"translate(600, 60)\"><rect x=\"-500\" y=\"0\" width=\"1000\" height=\"80\" rx=\"12\" fill=\"rgba(0,0,0,0.6)\" filter=\"url(#shadow-${idx})\"/><rect x=\"-500\" y=\"0\" width=\"1000\" height=\"80\" rx=\"12\" fill=\"none\" stroke=\"${color.accent}\" stroke-width=\"2\" opacity=\"0.5\"/><circle cx=\"-440\" cy=\"40\" r=\"32\" fill=\"rgba(0,0,0,0.7)\"/><circle cx=\"-440\" cy=\"40\" r=\"32\" fill=\"none\" stroke=\"${color.accent}\" stroke-width=\"2\" opacity=\"0.6\"/><image href=\"${match.league.logo}\" x=\"-462\" y=\"18\" width=\"44\" height=\"44\" preserveAspectRatio=\"xMidYMid meet\"/><text x=\"0\" y=\"52\" font-family=\"Arial, sans-serif\" font-size=\"24\" fill=\"#ffffff\" font-weight=\"700\" text-anchor=\"middle\">${leagueName}</text><g transform=\"translate(420, 40)\"><rect x=\"-60\" y=\"-16\" width=\"80\" height=\"32\" rx=\"16\" fill=\"rgba(0,0,0,0.6)\"/><image href=\"${match.league.flag}\" x=\"-48\" y=\"-10\" width=\"24\" height=\"20\"/><text x=\"-16\" y=\"4\" font-family=\"Arial, sans-serif\" font-size=\"12\" fill=\"#cbd5e0\" font-weight=\"600\">${match.league.country.substring(0,3).toUpperCase()}</text></g></g><g transform=\"translate(600, 170)\"><rect x=\"-200\" y=\"-22\" width=\"400\" height=\"44\" rx=\"22\" fill=\"rgba(0,0,0,0.7)\" filter=\"url(#shadow-${idx})\"/><rect x=\"-200\" y=\"-22\" width=\"400\" height=\"44\" rx=\"22\" fill=\"none\" stroke=\"${color.accent}\" stroke-width=\"1.5\" opacity=\"0.4\"/><text x=\"0\" y=\"7\" font-family=\"Arial, sans-serif\" font-size=\"16\" fill=\"rgba(255,255,255,0.85)\" font-weight=\"600\" text-anchor=\"middle\">📍 ${venueName}</text></g><g transform=\"translate(260, 370)\"><rect x=\"-120\" y=\"-160\" width=\"240\" height=\"320\" rx=\"16\" fill=\"rgba(0,0,0,0.6)\" filter=\"url(#shadow-${idx})\"/><rect x=\"-120\" y=\"-160\" width=\"240\" height=\"320\" rx=\"16\" fill=\"none\" stroke=\"${color.accent}\" stroke-width=\"2\" opacity=\"0.5\"/><circle cx=\"0\" cy=\"-40\" r=\"95\" fill=\"rgba(0,0,0,0.7)\"/><circle cx=\"0\" cy=\"-40\" r=\"95\" fill=\"none\" stroke=\"${color.accent}\" stroke-width=\"2\" opacity=\"0.6\"/><image href=\"${match.homeTeam.logo}\" x=\"-75\" y=\"-115\" width=\"150\" height=\"150\" preserveAspectRatio=\"xMidYMid meet\" filter=\"url(#shadow-${idx})\"/><rect x=\"-110\" y=\"90\" width=\"220\" height=\"60\" rx=\"30\" fill=\"rgba(0,0,0,0.8)\"/><rect x=\"-110\" y=\"90\" width=\"220\" height=\"60\" rx=\"30\" fill=\"none\" stroke=\"${color.accent}\" stroke-width=\"2\" opacity=\"0.5\"/><text x=\"0\" y=\"128\" font-family=\"Arial, sans-serif\" font-size=\"18\" fill=\"#ffffff\" font-weight=\"700\" text-anchor=\"middle\">${homeTeamName}</text></g><g transform=\"translate(600, 370)\"><rect x=\"-60\" y=\"-100\" width=\"120\" height=\"70\" rx=\"12\" fill=\"rgba(0,0,0,0.6)\"/><rect x=\"-60\" y=\"-100\" width=\"120\" height=\"70\" rx=\"12\" fill=\"none\" stroke=\"${color.accent}\" stroke-width=\"2\" opacity=\"0.4\"/><text x=\"0\" y=\"-50\" font-family=\"Arial, sans-serif\" font-size=\"40\" fill=\"#cbd5e0\" font-weight=\"700\" text-anchor=\"middle\">VS</text>${match.score.home!==null?`<g><rect x=\"-150\" y=\"0\" width=\"300\" height=\"110\" rx=\"16\" fill=\"rgba(0,0,0,0.85)\" filter=\"url(#shadow-${idx})\"/><rect x=\"-150\" y=\"0\" width=\"300\" height=\"110\" rx=\"16\" fill=\"none\" stroke=\"${color.accent}\" stroke-width=\"3\"/><rect x=\"-150\" y=\"0\" width=\"300\" height=\"6\" fill=\"${color.accent}\" opacity=\"0.8\"/><text x=\"0\" y=\"73\" font-family=\"Arial, sans-serif\" font-size=\"62\" fill=\"${color.accent}\" font-weight=\"900\" text-anchor=\"middle\" letter-spacing=\"6\" filter=\"url(#glow-${idx})\">${match.score.home} - ${match.score.away}</text></g>`:`<g><rect x=\"-130\" y=\"10\" width=\"260\" height=\"80\" rx=\"12\" fill=\"rgba(0,0,0,0.8)\"/><rect x=\"-130\" y=\"10\" width=\"260\" height=\"80\" rx=\"12\" fill=\"none\" stroke=\"${color.accent}\" stroke-width=\"2\" opacity=\"0.6\"/><text x=\"0\" y=\"63\" font-family=\"Arial, sans-serif\" font-size=\"40\" fill=\"${color.accent}\" font-weight=\"700\" text-anchor=\"middle\" filter=\"url(#glow-${idx})\">${new Date(match.matchTime).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}</text></g>`}<rect x=\"-100\" y=\"130\" width=\"200\" height=\"50\" rx=\"25\" fill=\"${match.status==='Match Finished'?'#64748b':color.accent}\" filter=\"url(#glow-${idx})\"/><rect x=\"-100\" y=\"130\" width=\"200\" height=\"50\" rx=\"25\" fill=\"none\" stroke=\"rgba(255,255,255,0.3)\" stroke-width=\"2\"/><text x=\"0\" y=\"162\" font-family=\"Arial, sans-serif\" font-size=\"16\" fill=\"${match.status==='Match Finished'?'#ffffff':'#000000'}\" font-weight=\"900\" text-anchor=\"middle\">${match.status==='Match Finished'?'● BİTTİ':'● CANLI'} ${match.elapsed?match.elapsed+\"'\":''}</text></g><g transform=\"translate(940, 370)\"><rect x=\"-120\" y=\"-160\" width=\"240\" height=\"320\" rx=\"16\" fill=\"rgba(0,0,0,0.6)\" filter=\"url(#shadow-${idx})\"/><rect x=\"-120\" y=\"-160\" width=\"240\" height=\"320\" rx=\"16\" fill=\"none\" stroke=\"${color.accent}\" stroke-width=\"2\" opacity=\"0.5\"/><circle cx=\"0\" cy=\"-40\" r=\"95\" fill=\"rgba(0,0,0,0.7)\"/><circle cx=\"0\" cy=\"-40\" r=\"95\" fill=\"none\" stroke=\"${color.accent}\" stroke-width=\"2\" opacity=\"0.6\"/><image href=\"${match.awayTeam.logo}\" x=\"-75\" y=\"-115\" width=\"150\" height=\"150\" preserveAspectRatio=\"xMidYMid meet\" filter=\"url(#shadow-${idx})\"/><rect x=\"-110\" y=\"90\" width=\"220\" height=\"60\" rx=\"30\" fill=\"rgba(0,0,0,0.8)\"/><rect x=\"-110\" y=\"90\" width=\"220\" height=\"60\" rx=\"30\" fill=\"none\" stroke=\"${color.accent}\" stroke-width=\"2\" opacity=\"0.5\"/><text x=\"0\" y=\"128\" font-family=\"Arial, sans-serif\" font-size=\"18\" fill=\"#ffffff\" font-weight=\"700\" text-anchor=\"middle\">${awayTeamName}</text></g><g transform=\"translate(1130, 620)\"><text x=\"0\" y=\"0\" font-family=\"Arial, sans-serif\" font-size=\"14\" fill=\"rgba(255,255,255,0.7)\" text-anchor=\"end\" font-weight=\"600\">${new Date(match.matchTime).toLocaleDateString('tr-TR')} • ${new Date(match.matchTime).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}</text></g></svg></div>`;}).join('');const html=`<!DOCTYPE html><html lang=\"tr\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"><title>Birebin - Canlı Maç Skorları</title><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin><link href=\"https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&display=swap\" rel=\"stylesheet\"><style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Inter','Segoe UI',sans-serif;background:#0f172a;min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:25px;position:relative}body::before{content:'';position:fixed;top:0;left:0;right:0;bottom:0;background:radial-gradient(circle at 30% 40%,rgba(59,130,246,0.08) 0%,transparent 60%),radial-gradient(circle at 70% 70%,rgba(251,191,36,0.08) 0%,transparent 60%);pointer-events:none;z-index:0}.container{max-width:1400px;width:100%;position:relative;z-index:1}.header{text-align:center;margin-bottom:40px}.header h1{font-size:3.2rem;margin-bottom:15px;font-weight:900;background:linear-gradient(135deg,#fbbf24 0%,#f59e0b 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;letter-spacing:1px;text-transform:uppercase}.header p{font-size:1rem;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:4px}.slider-container{position:relative;width:100%;max-width:1200px;margin:0 auto;overflow:hidden;border-radius:20px;box-shadow:0 30px 70px rgba(0,0,0,0.5),0 0 0 1px rgba(255,255,255,0.05);background:rgba(15,23,42,0.4);backdrop-filter:blur(10px)}.slider{display:flex;transition:transform 0.7s cubic-bezier(0.4,0,0.2,1)}.slide{min-width:100%;height:650px;display:flex;align-items:center;justify-content:center}.controls{position:absolute;bottom:25px;left:50%;transform:translateX(-50%);display:flex;gap:12px;z-index:10;background:rgba(0,0,0,0.9);padding:14px 24px;border-radius:40px;backdrop-filter:blur(20px);border:1px solid rgba(251,191,36,0.2);box-shadow:0 10px 30px rgba(0,0,0,0.5)}.dot{width:11px;height:11px;border-radius:50%;background:rgba(148,163,184,0.4);cursor:pointer;transition:all 0.4s cubic-bezier(0.4,0,0.2,1)}.dot.active{background:linear-gradient(135deg,#fbbf24,#f59e0b);width:36px;border-radius:6px;box-shadow:0 0 20px rgba(251,191,36,0.6)}.dot:hover:not(.active){background:rgba(251,191,36,0.5);transform:scale(1.3)}.nav-button{position:absolute;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.9);border:2px solid rgba(251,191,36,0.3);color:#fbbf24;font-size:2.2rem;width:56px;height:56px;cursor:pointer;border-radius:50%;transition:all 0.3s cubic-bezier(0.4,0,0.2,1);z-index:10;backdrop-filter:blur(15px);display:flex;align-items:center;justify-content:center;font-weight:900;box-shadow:0 8px 25px rgba(0,0,0,0.6)}.nav-button:hover{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#000;transform:translateY(-50%) scale(1.12);box-shadow:0 10px 35px rgba(251,191,36,0.5);border-color:#fbbf24}.nav-button:active{transform:translateY(-50%) scale(1.02)}.nav-button.prev{left:25px}.nav-button.next{right:25px}.footer{margin-top:35px;text-align:center;color:#64748b;font-size:0.95rem;font-weight:700;letter-spacing:2px}@media (max-width:768px){.header h1{font-size:2.4rem}.header p{font-size:0.85rem;letter-spacing:3px}.slide{height:520px}.nav-button{width:48px;height:48px;font-size:1.8rem}.controls{padding:12px 20px}.dot{width:9px;height:9px}.dot.active{width:30px}}</style></head><body><div class=\"container\"><div class=\"header\"><h1>BIREBIN</h1><p>Canlı Maç Skorları</p></div><div class=\"slider-container\"><div class=\"slider\" id=\"slider\">${slides}</div><button class=\"nav-button prev\" onclick=\"changeSlide(-1)\" aria-label=\"Önceki\">‹</button><button class=\"nav-button next\" onclick=\"changeSlide(1)\" aria-label=\"Sonraki\">›</button><div class=\"controls\" id=\"controls\"></div></div><div class=\"footer\"><p>🔄 ANLIK GÜNCELLEMELER • ${new Date().toLocaleString('tr-TR',{dateStyle:'long',timeStyle:'short'})}</p></div></div><script>let currentSlide=0;const totalSlides=${allMatches.length};const slider=document.getElementById('slider');const controlsContainer=document.getElementById('controls');for(let i=0;i<totalSlides;i++){const dot=document.createElement('div');dot.className='dot'+(i===0?' active':'');dot.onclick=()=>goToSlide(i);dot.setAttribute('aria-label','Slide '+(i+1));controlsContainer.appendChild(dot)}function updateSlider(){slider.style.transform='translateX(-'+currentSlide*100+'%)';document.querySelectorAll('.dot').forEach((dot,index)=>{dot.classList.toggle('active',index===currentSlide)})}function changeSlide(direction){currentSlide=(currentSlide+direction+totalSlides)%totalSlides;updateSlider()}function goToSlide(index){currentSlide=index;updateSlider()}setInterval(()=>changeSlide(1),6000);document.addEventListener('keydown',(e)=>{if(e.key==='ArrowLeft')changeSlide(-1);if(e.key==='ArrowRight')changeSlide(1)});let touchStartX=0;slider.addEventListener('touchstart',(e)=>{touchStartX=e.changedTouches[0].screenX});slider.addEventListener('touchend',(e)=>{const touchEndX=e.changedTouches[0].screenX;if(touchEndX<touchStartX-50)changeSlide(1);if(touchEndX>touchStartX+50)changeSlide(-1)})</script></body></html>`;return[{json:{totalMatches:allMatches.length,timestamp:new Date().toISOString()},binary:{data:{data:Buffer.from(html,'utf-8').toString('base64'),mimeType:'text/html',fileName:'birebin_football_slider_final.html',fileExtension:'html'}}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5888,
+        720
+      ],
+      "id": "56fcc1f4-8bb6-43c4-aea9-01fe7718ca0b",
+      "name": "Create HTML Slider"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        6096,
+        720
+      ],
+      "id": "670ef946-8fa5-4443-becd-b72243d35a90",
+      "name": "Output Ready"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Select Top 5 Matches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Top 5 Matches": {
+      "main": [
+        [
+          {
+            "node": "Create HTML Slider",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create HTML Slider": {
+      "main": [
+        [
+          {
+            "node": "Output Ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "10761e12-fbb5-4dc4-b323-4300676c754d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4aaf6c94f5f044dd043c06135db84f7ec2bbee009ad5f57cb08338d03a9bf7b5"
+  },
+  "id": "lH4ZSye1OH15fVJY",
+  "tags": []
+}
